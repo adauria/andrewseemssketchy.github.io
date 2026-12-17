@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Form Intersections · Andrew Seems Sketchy</title>
+<meta name="description" content="A sketching reference for seeing how basic 3D forms overlap, with intersections, silhouettes, construction lines and timed practice.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Spectral:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div id="app">
+<main id="stage" aria-label="3D view">
+  <canvas id="canvas" aria-label="3D view of the forms. Drag to orbit, scroll or pinch to zoom."></canvas>
+  <canvas id="guides" aria-hidden="true"></canvas>
+
+  <div class="bar" role="toolbar" aria-label="View">
+    <div class="group">
+      <button data-cam="persp">3/4</button><button data-cam="front">Front</button><button data-cam="side">Side</button><button data-cam="top">Top</button><button data-act="frame" title="Fit the forms in view (F)">Fit</button>
+    </div>
+    <div class="group">
+      <button data-act="lock" aria-pressed="false" title="Stop the view from moving while you draw (L)">Lock view</button>
+    </div>
+    <div class="group">
+      <button data-act="undo" title="Undo (Ctrl+Z)">Undo</button><button data-act="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    </div>
+  </div>
+
+  <section id="practice" hidden aria-label="Practice">
+    <p id="clock" role="timer">0:00</p>
+    <p id="prompt"></p>
+    <div class="row">
+      <button class="primary" data-act="reveal">Reveal intersection</button>
+      <button data-act="nextPair">New pair</button>
+      <button data-act="endPractice">End practice</button>
+    </div>
+  </section>
+  <p id="toast" role="status"></p>
+</main>
+
+<aside id="panel" aria-label="Controls">
+  <header>
+    <a href="https://andrewseemssketchy.com/">Andrew Seems Sketchy</a>
+    <h1>Form Intersections</h1>
+  </header>
+
+  <details open>
+    <summary>Forms</summary>
+    <div class="row">
+      <div class="seg"><button data-two="0">One</button><button data-two="1">Two</button></div>
+      <button data-act="surprise" title="Random forms that truly overlap">Surprise me</button>
+    </div>
+    <div class="tabs"><button data-sel="0"><i></i>Form A</button><button data-sel="1"><i></i>Form B</button></div>
+    <div class="shapes" id="shapes"></div>
+    <div class="seg"><button data-tool="translate" title="W">Move</button><button data-tool="rotate" title="E">Rotate</button><button data-tool="scale" title="R">Resize</button></div>
+    <div id="sliders"></div>
+    <label class="check" id="uniformRow" hidden><input type="checkbox" id="uniform"><span>Keep proportions</span></label>
+    <div class="slide"><label for="clear">Transparency</label><input type="range" id="clear" min="0" max="100" step="1"><output id="clearOut"></output></div>
+    <div class="row wrap">
+      <label class="swatch">Color <input type="color" id="color"></label>
+      <button data-act="drop" title="Rest the lowest point on the ground">Set on ground</button>
+      <button data-act="resetForm">Reset</button>
+    </div>
+    <label class="check"><input type="checkbox" data-view="snap"><span>Snap while dragging</span></label>
+    <label class="check"><input type="checkbox" data-view="local"><span>Handles follow the form's tilt</span></label>
+    <label class="check"><input type="checkbox" data-view="handles"><span>Show handles</span></label>
+  </details>
+
+  <details open id="interSection">
+    <summary>Intersection</summary>
+    <label class="check"><input type="checkbox" data-view="curve"><span>Intersection line</span></label>
+    <label class="check"><input type="checkbox" data-view="overlapTint"><span>Tint the overlap</span></label>
+    <label class="field">Show
+      <select data-view="combine">
+        <option value="both">Both whole forms</option>
+        <option value="union">Merged into one solid</option>
+        <option value="overlap">Only the overlap</option>
+        <option value="aMinusB">A with B cut out</option>
+        <option value="bMinusA">B with A cut out</option>
+      </select>
+    </label>
+  </details>
+
+  <details open>
+    <summary>Silhouettes</summary>
+    <label class="check"><input type="checkbox" data-view="silEach"><span>Each form</span></label>
+    <label class="check"><input type="checkbox" data-view="silAll"><span>Combined</span></label>
+    <label class="check"><input type="checkbox" data-view="silOverlap"><span>Overlap</span></label>
+    <label class="check"><input type="checkbox" data-view="silFill"><span>Fill as a solid shape</span></label>
+  </details>
+
+  <details open>
+    <summary>Drawing lines</summary>
+    <label class="check"><input type="checkbox" data-view="edges"><span>Edges and contours</span></label>
+    <label class="check"><input type="checkbox" data-view="hidden"><span>Hidden lines, dashed</span></label>
+    <label class="check"><input type="checkbox" data-view="contours"><span>Cross-contours</span></label>
+    <div class="slide"><label for="contourCount">Contour count</label><input type="range" id="contourCount" data-view="contourCount" min="1" max="7" step="1"><output></output></div>
+    <label class="check"><input type="checkbox" data-view="axes"><span>Center axes</span></label>
+    <label class="check"><input type="checkbox" data-view="boxes"><span>Bounding boxes</span></label>
+    <div class="slide"><label for="weight">Line weight</label><input type="range" id="weight" data-view="weight" min="1" max="6" step="0.25"><output></output></div>
+  </details>
+
+  <details>
+    <summary>Perspective</summary>
+    <div class="slide"><label for="fov">Lens angle</label><input type="range" id="fov" min="4" max="100" step="1"><output id="fovOut"></output></div>
+    <p class="hint">Low is nearly flat, like a long lens. High is dramatic, like standing very close.</p>
+    <label class="check"><input type="checkbox" data-view="horizon"><span>Horizon line</span></label>
+    <label class="check"><input type="checkbox" data-view="vanishing"><span>Vanishing points of the selected form</span></label>
+    <label class="check"><input type="checkbox" data-view="grid"><span>Ground grid</span></label>
+  </details>
+
+  <details>
+    <summary>Light</summary>
+    <label class="field">Shading
+      <select data-view="shading">
+        <option value="none">Flat color</option><option value="smooth">Smooth</option>
+        <option value="2">2 values</option><option value="3">3 values</option><option value="5">5 values</option>
+      </select>
+    </label>
+    <div class="slide"><label for="lightAngle">Direction</label><input type="range" id="lightAngle" data-view="lightAngle" min="-180" max="180" step="1"><output></output></div>
+    <div class="slide"><label for="lightHeight">Height</label><input type="range" id="lightHeight" data-view="lightHeight" min="8" max="88" step="1"><output></output></div>
+    <label class="check"><input type="checkbox" data-view="shadows"><span>Cast shadows</span></label>
+  </details>
+
+  <details open>
+    <summary>Practice</summary>
+    <p class="hint">You get two overlapping forms with no hint of where they meet. Draw them, add the intersection, then reveal it to check.</p>
+    <label class="field">Forms
+      <select id="pool"><option value="boxes">Boxes only</option><option value="flat">Flat-sided forms</option><option value="solids">All solids</option><option value="all">Solids and planes</option></select>
+    </label>
+    <label class="field">Time
+      <select id="limit"><option value="0">No limit</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select>
+    </label>
+    <button class="primary wide" data-act="practice">Start practice</button>
+  </details>
+
+  <details open>
+    <summary>Save and export</summary>
+    <form id="saveForm" class="row"><input id="saveName" maxlength="60" placeholder="Name this setup" aria-label="Setup name"><button>Save</button></form>
+    <ul id="saves"></ul>
+    <div class="row wrap">
+      <button data-act="png">Download PNG</button>
+      <button data-act="print">Print sheet</button>
+      <button data-act="link">Copy link</button>
+    </div>
+    <label class="check"><input type="checkbox" id="clearBg"><span>Transparent PNG background</span></label>
+  </details>
+
+  <footer><p>Drag to orbit, right-drag or use two fingers to pan. <kbd>1</kbd> <kbd>2</kbd> pick a form. <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> move, rotate, resize. <kbd>F</kbd> fit, <kbd>L</kbd> lock.</p></footer>
+</aside>
+</div>
+<div id="sheet" aria-hidden="true"></div>
+</body>
+</html>
